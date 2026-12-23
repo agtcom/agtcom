@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // À MODIFIER : e-mail de l'administrateur
+    function boot() { return request.auth.token.email == 'admin@votre-domaine.com'; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function active() { return request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && me().st == 'Actif'; }
+    function admin() { return active() && me().role == 'admin'; }
+    function staff() { return active() && (me().role == 'admin' || me().role == 'gestionnaire'); }
+    function paid() { return active() && me().until > request.time.toMillis(); }
+
+    match /users/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || staff());
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email && request.resource.data.until == 0
+        && ((request.resource.data.role == 'abonne' && request.resource.data.st == 'En attente')
+            || (boot() && request.resource.data.role == 'admin'));
+      allow update: if request.auth.uid != uid && (admin()
+        || (staff() && resource.data.role == 'abonne'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st','until'])));
+      allow delete: if admin() && request.auth.uid != uid;
+    }
+    match /posts/{id} {
+      allow read: if resource.data.vis == 'public' || staff() || paid();
+      allow write: if staff();
+    }
+  }
+}
