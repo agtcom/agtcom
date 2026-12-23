@@ -22,7 +22,7 @@ section{padding:36px 18px;max-width:760px;margin:auto}.g{display:grid;grid-templ
 <form id="lf"><h2>Connexion</h2><input name="email" type="email" placeholder="E-mail" required><input name="pw" type="password" placeholder="Mot de passe (6 caractères minimum)" minlength="6" required><div id="reg" hidden><input name="name" placeholder="Nom complet" maxlength="80"><input name="phone" type="tel" placeholder="Téléphone" maxlength="30"></div><button id="go">Se connecter</button><button type="button" class="s" id="sw">Créer un compte abonné</button><button type="button" class="s" id="fg">Mot de passe oublié</button></form>
 <div id="app" hidden><p id="who"></p><button class="s" id="out">Déconnexion</button>
 <div id="tabs" hidden><button type="button" data-t="pub" class="on">Publications</button><button type="button" data-t="pf">Publier</button><button type="button" data-t="adm">Comptes</button></div><form id="pf" hidden><h2>Publier</h2><input name="title" placeholder="Titre" required maxlength="120"><textarea name="body" rows="4" placeholder="Contenu" required maxlength="8000"></textarea><label>Photo (facultatif)<input id="photo" type="file" accept="image/*"></label><input name="url" type="url" placeholder="Lien facultatif (https://…)"><select name="vis"><option value="vitrine">Vitrine de l’accueil (publicité, information)</option><option value="abonnes">Réservé aux abonnés</option><option value="public">Public</option></select><button>Enregistrer</button></form>
-<div id="pub"><h2>Publications</h2><div id="posts"></div></div><div id="adm" hidden><h2>Créer un compte</h2><form id="nf"><input name="name" placeholder="Nom complet" required maxlength="80"><input name="email" type="email" placeholder="E-mail" required><input name="phone" type="tel" placeholder="Téléphone" maxlength="30"><input name="pw" placeholder="Mot de passe provisoire (6 caractères minimum)" minlength="6" required autocomplete="off"><select name="role"><option value="abonne">Abonné</option><option value="gestionnaire">Gestionnaire</option></select><select name="months"><option value="1">Abonnement 1 mois</option><option value="12">Abonnement 12 mois</option><option value="0">Sans abonnement pour l’instant</option></select><button>Créer le compte</button></form><h2>Comptes et demandes</h2><div id="users"></div></div></div>
+<div id="pub"><h2>Publications</h2><div id="posts"></div></div><div id="adm" hidden><form id="waf" hidden><h2>Numéro WhatsApp</h2><input name="wa" type="tel" placeholder="Ex. : 226 70 00 00 00" required><button>Enregistrer le numéro</button></form><h2>Créer un compte</h2><form id="nf"><input name="name" placeholder="Nom complet" required maxlength="80"><input name="email" type="email" placeholder="E-mail" required><input name="phone" type="tel" placeholder="Téléphone" maxlength="30"><input name="pw" placeholder="Mot de passe provisoire (6 caractères minimum)" minlength="6" required autocomplete="off"><select name="role"><option value="abonne">Abonné</option><option value="gestionnaire">Gestionnaire</option></select><select name="months"><option value="1">Abonnement 1 mois</option><option value="12">Abonnement 12 mois</option><option value="0">Sans abonnement pour l’instant</option></select><button>Créer le compte</button></form><h2>Comptes et demandes</h2><div id="users"></div></div></div>
 </section>
 <footer>AGT Trading Communication</footer>
 <aside id="inst" hidden role="region" aria-label="Installer l’application"><img src="icon-192.png" alt=""><div><strong>Installer l’application AGT</strong><p id="instTxt">Accédez-y depuis votre écran d’accueil.</p></div><button type="button" id="instOk">Installer</button><button type="button" id="instNo">Plus tard</button></aside>
@@ -42,8 +42,8 @@ if(ios){ok.hidden=true;document.getElementById("instTxt").textContent="Touchez l
 </script>
 <script>
 const WHATSAPP=""; // À MODIFIER : numéro avec indicatif, ex. 226XXXXXXXX
-document.getElementById("f").onsubmit=e=>{e.preventDefault();if(!WHATSAPP){document.getElementById("s").textContent="Le numéro WhatsApp n’est pas encore configuré.";return}
-location.href="https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent("Bonjour, je suis "+document.getElementById("n").value+". "+document.getElementById("m").value)};
+document.getElementById("f").onsubmit=e=>{e.preventDefault();const num=window.WA||WHATSAPP;if(!num){document.getElementById("s").textContent="Le numéro WhatsApp n’est pas encore configuré.";return}
+location.href="https://wa.me/"+num+"?text="+encodeURIComponent("Bonjour, je suis "+document.getElementById("n").value+". "+document.getElementById("m").value)};
 if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 const tabs=[...document.querySelectorAll('nav a[href^="#"]')];
 const spy=()=>{const acc=tabs.find(a=>a.hash==="#compte");if(document.body.classList.contains("compte")){tabs.forEach(a=>a.classList.toggle("on",a===acc));return}let c=null;for(const a of tabs.filter(a=>a!==acc))if(document.querySelector(a.hash).getBoundingClientRect().top<innerHeight*.4)c=a;if(innerHeight+scrollY>=document.body.scrollHeight-4)c=tabs.filter(a=>a!==acc).at(-1);tabs.forEach(a=>a.classList.toggle("on",a===c))};addEventListener("scroll",spy,{passive:true});
@@ -72,8 +72,12 @@ async function vitrine(){const s=await F.getDocs(F.query(F.collection(db,"posts"
  const L=s.docs.map(d=>d.data()).filter(p=>p.vit).sort((a,b)=>b.at-a.at);$("vitrine").hidden=!L.length;
  $("vit").replaceChildren(...L.map(p=>{const a=el("article"),d=el("div");d.append(el("h3",p.title),el("p",p.body));if(p.url?.startsWith("https://")){const l=el("a","En savoir plus","btn");l.href=p.url;l.target="_blank";l.rel="noopener";d.append(l)}if(p.img)a.append(pic(p));a.append(d);return a}))}
 vitrine().catch(()=>{});
+const waRef=F.doc(db,"posts","whatsapp");
+F.getDoc(waRef).then(s=>{if(s.exists()){window.WA=s.data().wa;$("waf").elements.wa.value=window.WA}}).catch(()=>{});
+$("waf").onsubmit=async e=>{e.preventDefault();let n=e.target.elements.wa.value.replace(/\D/g,"").replace(/^00/,"");if(n.length===8)n="226"+n;if(n.length<10||n.length>15)return alert("Numéro invalide : indiquez l’indicatif du pays.");
+ try{await F.setDoc(waRef,{wa:n,vis:"public",at:Date.now()});window.WA=n;e.target.elements.wa.value=n;alert("Numéro enregistré : +"+n)}catch{alert("Enregistrement refusé.")}};
 async function posts(){vitrine().catch(()=>{});const col=F.collection(db,"posts"),s=await F.getDocs(staff()||paid()?col:F.query(col,F.where("vis","==","public")));
- const L=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);
+ const L=s.docs.filter(d=>d.id!=="whatsapp").map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);
  $("posts").replaceChildren(...L.map(p=>{const c=el("div","","c");c.append(el("strong",(p.vis==="abonnes"?"🔒 ":"")+p.title),el("p",p.body,"t"));if(p.img)c.append(pic(p));
   if(p.url?.startsWith("https://")){const a=el("a","Ouvrir le lien");a.href=p.url;a.target="_blank";a.rel="noopener";c.append(a,el("br"))}
   if(staff())c.append(btn("Modifier",()=>{editId=p.id;for(const k of["title","body","url","vis"])$("pf").elements[k].value=p[k]||"";if(p.vit)$("pf").elements.vis.value="vitrine";show("pf")}),btn("Supprimer",async()=>{if(confirm("Supprimer ?")){await F.deleteDoc(F.doc(db,"posts",p.id));await posts()}}));
@@ -88,7 +92,7 @@ $("nf").onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEntr
   await A.signOut(auth2);f.reset();await users();alert("Compte créé. Transmettez l’e-mail et le mot de passe provisoire à la personne.")}
  catch(err){alert(err.code==="auth/email-already-in-use"?"Cet e-mail a déjà un compte.":"Création impossible.")}
  go.disabled=false};
-async function users(){$("nf").elements.role.hidden=me.role!=="admin";const s=await F.getDocs(F.collection(db,"users"));
+async function users(){$("waf").hidden=me.role!=="admin";$("nf").elements.role.hidden=me.role!=="admin";const s=await F.getDocs(F.collection(db,"users"));
  $("users").replaceChildren(...s.docs.filter(d=>d.id!==me.id).sort((a,b)=>(b.data().st==="En attente")-(a.data().st==="En attente")).map(d=>{const u=d.data(),c=el("div","","c");
   c.append(el("strong",u.name),el("p",`${u.email} · ${u.phone}\n${u.role} · ${u.st}${u.until?" · jusqu’au "+new Date(u.until).toLocaleDateString("fr-FR"):""}`,"t"));
   const set=async v=>{await F.updateDoc(d.ref,v);await users()},add=n=>{const x=new Date(Math.max(u.until,Date.now()));x.setMonth(x.getMonth()+n);return set({st:"Actif",until:x.getTime()})};
