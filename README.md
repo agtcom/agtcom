@@ -16,7 +16,7 @@ index.html (le site), manifest.webmanifest, sw.js, icon-192.png, icon-512.png
 
 ## Activer l'espace de connexion
 1. Sur console.firebase.google.com, créez un NOUVEAU projet et ajoutez une application Web (</>).
-2. Dans espace.html, remplacez les valeurs de const FB par celles du projet.
+2. Dans index.html, remplacez les valeurs de const FB par celles du projet.
 3. Authentication : activez E-mail / Mot de passe. Paramètres > Domaines autorisés : ajoutez VOTRECOMPTE.github.io.
 4. Créez la base Firestore. Dans Règles, collez firestore.rules en remplaçant admin@votre-domaine.com, puis publiez.
 5. Créez le compte administrateur dans Authentication > Utilisateurs, avec ce même e-mail, puis connectez-vous sur le site.
