@@ -15,6 +15,10 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email && request.resource.data.until == 0
         && ((request.resource.data.role == 'abonne' && request.resource.data.st == 'En attente')
             || (boot() && request.resource.data.role == 'admin'));
+      allow create: if request.auth != null && request.auth.uid != uid
+        && request.resource.data.st == 'Actif'
+        && ((admin() && request.resource.data.role in ['abonne', 'gestionnaire'])
+            || (staff() && request.resource.data.role == 'abonne'));
       allow update: if request.auth.uid != uid && (admin()
         || (staff() && resource.data.role == 'abonne'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st','until'])));

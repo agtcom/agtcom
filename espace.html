@@ -5,7 +5,7 @@
 <form id="lf"><h2>Connexion</h2><input name="email" type="email" placeholder="E-mail" required><input name="pw" type="password" placeholder="Mot de passe (6 caractères minimum)" minlength="6" required><div id="reg" hidden><input name="name" placeholder="Nom complet" maxlength="80"><input name="phone" type="tel" placeholder="Téléphone" maxlength="30"></div><button id="go">Se connecter</button><button type="button" class="s" id="sw">Créer un compte abonné</button><button type="button" class="s" id="fg">Mot de passe oublié</button></form>
 <div id="app" hidden><p id="who"></p><button class="s" id="out">Déconnexion</button>
 <div id="tabs" hidden><button type="button" data-t="pub" class="on">Publications</button><button type="button" data-t="pf">Publier</button><button type="button" data-t="adm">Comptes</button></div><form id="pf" hidden><h2>Publier</h2><input name="title" placeholder="Titre" required maxlength="120"><textarea name="body" rows="4" placeholder="Contenu" required maxlength="8000"></textarea><input name="url" type="url" placeholder="Lien facultatif (https://…)"><select name="vis"><option value="abonnes">Réservé aux abonnés</option><option value="public">Public</option></select><button>Enregistrer</button></form>
-<div id="pub"><h2>Publications</h2><div id="posts"></div></div><div id="adm" hidden><h2>Comptes</h2><div id="users"></div></div></div>
+<div id="pub"><h2>Publications</h2><div id="posts"></div></div><div id="adm" hidden><h2>Créer un compte</h2><form id="nf"><input name="name" placeholder="Nom complet" required maxlength="80"><input name="email" type="email" placeholder="E-mail" required><input name="phone" type="tel" placeholder="Téléphone" maxlength="30"><input name="pw" placeholder="Mot de passe provisoire (6 caractères minimum)" minlength="6" required autocomplete="off"><select name="role"><option value="abonne">Abonné</option><option value="gestionnaire">Gestionnaire</option></select><select name="months"><option value="1">Abonnement 1 mois</option><option value="12">Abonnement 12 mois</option><option value="0">Sans abonnement pour l’instant</option></select><button>Créer le compte</button></form><h2>Comptes et demandes</h2><div id="users"></div></div></div>
 <script type="module">
 const FB={apiKey:"AIzaSyB_-Od472qHNuRlSdzMubALCdrzcDHWw48",authDomain:"agtcom.firebaseapp.com",projectId:"agtcom",storageBucket:"agtcom.firebasestorage.app",messagingSenderId:"134103084938",appId:"1:134103084938:web:a9c6fd6a538e47cb3ee273"};
 const $=i=>document.getElementById(i),say=t=>$("msg").textContent=t;
@@ -31,12 +31,23 @@ async function posts(){const col=F.collection(db,"posts"),s=await F.getDocs(staf
   if(staff())c.append(btn("Modifier",()=>{editId=p.id;for(const k of["title","body","url","vis"])$("pf").elements[k].value=p[k]||"";show("pf")}),btn("Supprimer",async()=>{if(confirm("Supprimer ?")){await F.deleteDoc(F.doc(db,"posts",p.id));await posts()}}));
   return c}));
  if(!L.length)$("posts").textContent="Aucune publication."}
-async function users(){const s=await F.getDocs(F.collection(db,"users"));
- $("users").replaceChildren(...s.docs.filter(d=>d.id!==me.id).map(d=>{const u=d.data(),c=el("div","","c");
+let auth2;
+$("nf").onsubmit=async e=>{e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f)),go=f.querySelector("button"),role=me.role==="admin"?v.role:"abonne";go.disabled=true;say("");
+ try{auth2??=A.initializeAuth(M.initializeApp(FB,"creation"),{persistence:A.inMemoryPersistence});
+  const {user}=await A.createUserWithEmailAndPassword(auth2,v.email.trim(),v.pw);
+  const x=new Date();x.setMonth(x.getMonth()+Number(v.months));
+  try{await F.setDoc(F.doc(db,"users",user.uid),{name:v.name.trim(),phone:v.phone.trim(),email:user.email,role,st:"Actif",until:role==="abonne"&&v.months!=="0"?x.getTime():0})}catch(err){await user.delete();throw err}
+  await A.signOut(auth2);f.reset();await users();alert("Compte créé. Transmettez l’e-mail et le mot de passe provisoire à la personne.")}
+ catch(err){alert(err.code==="auth/email-already-in-use"?"Cet e-mail a déjà un compte.":"Création impossible.")}
+ go.disabled=false};
+async function users(){$("nf").elements.role.hidden=me.role!=="admin";const s=await F.getDocs(F.collection(db,"users"));
+ $("users").replaceChildren(...s.docs.filter(d=>d.id!==me.id).sort((a,b)=>(b.data().st==="En attente")-(a.data().st==="En attente")).map(d=>{const u=d.data(),c=el("div","","c");
   c.append(el("strong",u.name),el("p",`${u.email} · ${u.phone}\n${u.role} · ${u.st}${u.until?" · jusqu’au "+new Date(u.until).toLocaleDateString("fr-FR"):""}`,"t"));
   const set=async v=>{await F.updateDoc(d.ref,v);await users()},add=n=>{const x=new Date(Math.max(u.until,Date.now()));x.setMonth(x.getMonth()+n);return set({st:"Actif",until:x.getTime()})};
-  if(u.role==="abonne")c.append(btn("+1 mois",()=>add(1)),btn("+12 mois",()=>add(12)));
-  if(me.role==="admin"||u.role==="abonne")c.append(btn(u.st==="Suspendu"?"Réactiver":"Suspendre",()=>set({st:u.st==="Suspendu"?"Actif":"Suspendu"})));
+  const wait=u.st==="En attente"||u.st==="Refusé";
+  if(wait&&u.role==="abonne"){c.append(btn("Valider 1 mois",()=>add(1)),btn("Valider 12 mois",()=>add(12)));if(u.st==="En attente")c.append(btn("Refuser",()=>set({st:"Refusé"})))}
+  else if(u.role==="abonne")c.append(btn("+1 mois",()=>add(1)),btn("+12 mois",()=>add(12)));
+  if(!wait&&(me.role==="admin"||u.role==="abonne"))c.append(btn(u.st==="Suspendu"?"Réactiver":"Suspendre",()=>set({st:u.st==="Suspendu"?"Actif":"Suspendu"})));
   if(me.role==="admin"&&u.role!=="admin")c.append(btn(u.role==="abonne"?"Nommer gestionnaire":"Retirer gestionnaire",()=>set(u.role==="abonne"?{role:"gestionnaire",st:"Actif"}:{role:"abonne"})));
   return c}))}
 $("pf").onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));if(v.url&&!v.url.startsWith("https://"))return say("Le lien doit commencer par https://");try{const d={...v,at:Date.now()};if(editId)await F.updateDoc(F.doc(db,"posts",editId),d);else await F.addDoc(F.collection(db,"posts"),d);editId=null;e.target.reset();say("");await posts()}catch{say("Enregistrement refusé.")}};
